@@ -1,13 +1,13 @@
 # 日报 · 2026-11-29 ~ 2026-12-08
 
-- 最近生成时间：2026-12-08 07:38:41 UTC
-- 今日累计更新：1 次
+- 最近生成时间：2026-12-08 08:28:42 UTC
+- 今日累计更新：2 次
 - 今日累计推荐总数：17
 - 精读区：6
 - 速读区：11
 
 ## 今日简报（AI）
-今日扫完17篇（精读6、速读11），主线聚焦RAG多跳失败诊断与多文档证据选择。最值得看的是9.0分的《Reranking Misses the Bridge》，它指出多跳RAG瓶颈在“桥接证据”而非单纯重排；另可关注8.0分的Toryx Stratum本地多文档证据选择。普通读者下步可优先读这两篇，先判断桥接证据是否被召回和选中，再评估重排与上下文选择是否真能补缺口。
+今日精读2篇、速览3篇（共收录17篇），聚焦多跳RAG重排序失效与局部多文档证据选择。最值得看的是《Reranking Misses the Bridge》（9.0分）揭示多跳RAG失败的桥接诊断，以及Toryx Stratum的文档级证据筛选思路。普通读者可先读高分精读第一篇，再按需浏览速读中的冲突感知检索与长文档导航。
 
 ## 精读区
 1. [Reranking Misses the Bridge: Diagnosing Multi-Hop RAG Failures with Grounded-Bridge Reranking](/20261129-20261208/2612.06892v1-reranking-misses-the-bridge-diagnosing-multi-hop-rag-failures-with-grounded-bridge-reranking) （9.0/10）

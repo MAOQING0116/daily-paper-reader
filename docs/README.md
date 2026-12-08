@@ -54,11 +54,11 @@
     <strong class="dpr-home-dashboard-count">共 17 篇</strong>
   </div>
   <dl class="dpr-home-dashboard-stats">
-    <div class="dpr-home-dashboard-stat"><dt>累计更新</dt><dd>1 次</dd></div>
+    <div class="dpr-home-dashboard-stat"><dt>累计更新</dt><dd>2 次</dd></div>
     <div class="dpr-home-dashboard-stat"><dt>精读</dt><dd>6</dd></div>
     <div class="dpr-home-dashboard-stat"><dt>速读</dt><dd>11</dd></div>
   </dl>
-  <p class="dpr-home-dashboard-body">最近更新：2026-12-08 07:38:41 UTC<br>状态：成功</p>
+  <p class="dpr-home-dashboard-body">最近更新：2026-12-08 08:28:42 UTC<br>状态：成功</p>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-brief-card">
   <div class="dpr-home-dashboard-header">
@@ -69,7 +69,7 @@
     <strong class="dpr-home-dashboard-count">AI</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<p>今日扫完17篇（精读6、速读11），主线聚焦RAG多跳失败诊断与多文档证据选择。最值得看的是9.0分的《Reranking Misses the Bridge》，它指出多跳RAG瓶颈在“桥接证据”而非单纯重排；另可关注8.0分的Toryx Stratum本地多文档证据选择。普通读者下步可优先读这两篇，先判断桥接证据是否被召回和选中，再评估重排与上下文选择是否真能补缺口。</p>
+<p>今日精读2篇、速览3篇（共收录17篇），聚焦多跳RAG重排序失效与局部多文档证据选择。最值得看的是《Reranking Misses the Bridge》（9.0分）揭示多跳RAG失败的桥接诊断，以及Toryx Stratum的文档级证据筛选思路。普通读者可先读高分精读第一篇，再按需浏览速读中的冲突感知检索与长文档导航。</p>
   </div>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-deep-card">
