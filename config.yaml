@@ -25,3 +25,66 @@ subscriptions:
     stage: A
     diff_threshold_pct: 15
   keyword_recall_mode: or
+  intent_profiles:
+    - tag: long-doc-qa
+      description: 追踪长文档问答中改善证据检索或重排的方法，优先关注有公开评测或消融实验的论文。
+      enabled: true
+      paper_sources:
+        - arxiv
+      keywords:
+        - keyword: long document question answering
+          keyword_cn: 长文档问答
+          query: long document question answering with evidence retrieval and reranking
+        - keyword: evidence retrieval
+          keyword_cn: 证据检索
+          query: methods that improve evidence retrieval for long document question answering
+        - keyword: evidence reranking
+          keyword_cn: 证据重排
+          query: evidence reranking techniques for long document question answering
+        - keyword: passage reranking
+          keyword_cn: 段落重排
+          query: passage reranking methods for supporting evidence in long document question answering
+        - keyword: evidence selection
+          keyword_cn: 证据选择
+          query: evidence selection methods for long document question answering
+        - keyword: hierarchical retrieval
+          keyword_cn: 层次化检索
+          query: hierarchical retrieval strategies for long document question answering
+      intent_queries:
+        - query: >-
+            Methods that improve evidence retrieval or reranking for question answering over long documents and report
+            public benchmark results.
+          query_cn: 改善长文档问答中证据检索或重排并在公开基准上报告结果的方法。
+          enabled: true
+          source: manual
+          note: ''
+        - query: >-
+            Approaches for selecting and ranking supporting evidence in long document question answering with ablation
+            experiments.
+          query_cn: 在长文档问答中选择和排序支持证据并进行消融实验的方法。
+          enabled: true
+          source: manual
+          note: ''
+        - query: >-
+            Techniques for hierarchical or multi hop evidence retrieval in long document question answering with
+            evaluation on public datasets.
+          query_cn: 在长文档问答中进行层次化或多跳证据检索并在公开数据集上评测的技术。
+          enabled: true
+          source: manual
+          note: ''
+      updated_at: '2026-12-08T07:31:47.434Z'
+source_backends:
+  arxiv:
+    papers_table: arxiv_papers
+    use_vector_rpc: true
+    vector_rpc: match_arxiv_papers
+    vector_rpc_exact: match_arxiv_papers_exact
+    use_bm25_rpc: true
+    bm25_rpc: match_arxiv_papers_bm25
+    sync_table: arxiv_sync_status
+    sync_success_value: success
+    schema: public
+    kind: supabase
+    enabled: true
+    url: https://lyucdwgefyfbmaiopjbk.supabase.co
+    anon_key: sb_publishable_lX-oi64Uxyd7SIVv3_w2Uw_MTOojeKq
