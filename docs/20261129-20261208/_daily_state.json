@@ -1,0 +1,281 @@
+{
+  "date": "20261129-20261208",
+  "date_label": "2026-11-29 ~ 2026-12-08",
+  "generated_at": "2026-12-08 07:38:41 UTC",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2612.06892v1",
+      "route": "20261129-20261208/2612.06892v1-reranking-misses-the-bridge-diagnosing-multi-hop-rag-failures-with-grounded-bridge-reranking",
+      "title": "Reranking Misses the Bridge: Diagnosing Multi-Hop RAG Failures with Grounded-Bridge Reranking",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "诊断并修复多跳证据选择中的重排器失效",
+      "first_seen_at": "2026-12-08 07:38:41 UTC",
+      "updated_at": "2026-12-08 07:38:41 UTC"
+    },
+    {
+      "paper_id": "2611.39207v1",
+      "route": "20261129-20261208/2611.39207v1-toryx-stratum-evidence-selection-for-local-multi-document-qa",
+      "title": "Toryx Stratum: Evidence Selection for Local Multi-Document QA",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "为多文档问答选择证据子集的证据筛选层",
+      "first_seen_at": "2026-12-08 07:38:41 UTC",
+      "updated_at": "2026-12-08 07:38:41 UTC"
+    },
+    {
+      "paper_id": "2611.40299v1",
+      "route": "20261129-20261208/2611.40299v1-h-mem-source-augmented-hierarchical-memory-for-budgeted-evidence-matching",
+      "title": "H-Mem+: Source-Augmented Hierarchical Memory for Budgeted Evidence Matching",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "源增强层次记忆结合交叉编码器重排与预算化证据打包",
+      "first_seen_at": "2026-12-08 07:38:41 UTC",
+      "updated_at": "2026-12-08 07:38:41 UTC"
+    },
+    {
+      "paper_id": "2612.02056v2",
+      "route": "20261129-20261208/2612.02056v2-beyond-pointwise-learning-global-ranking-preferences-for-efficient-llm-reranking",
+      "title": "Beyond Pointwise: Learning Global Ranking Preferences for Efficient LLM Reranking",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "学习全局排序偏好以实现高效大模型段落重排",
+      "first_seen_at": "2026-12-08 07:38:41 UTC",
+      "updated_at": "2026-12-08 07:38:41 UTC"
+    },
+    {
+      "paper_id": "2612.02064v3",
+      "route": "20261129-20261208/2612.02064v3-select-sentences-not-reasoning-chains-efficient-evidence-completion-via-selective-feedback-retrieval",
+      "title": "Select Sentences, Not Reasoning Chains: Efficient Evidence Completion via Selective Feedback Retrieval",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "轻量两阶段检索框架补全多文档问答缺失的支撑证据",
+      "first_seen_at": "2026-12-08 07:38:41 UTC",
+      "updated_at": "2026-12-08 07:38:41 UTC"
+    },
+    {
+      "paper_id": "2612.05915v1",
+      "route": "20261129-20261208/2612.05915v1-mesh-towards-efficient-and-accurate-multi-hop-retrieval-of-enterprise-information-for-confidential-ai-systems",
+      "title": "MESH: Towards Efficient and Accurate Multi-Hop Retrieval of Enterprise Information for Confidential AI Systems",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "跨文档的层次化多跳证据搜索",
+      "first_seen_at": "2026-12-08 07:38:41 UTC",
+      "updated_at": "2026-12-08 07:38:41 UTC"
+    },
+    {
+      "paper_id": "2612.09315v1",
+      "route": "20261129-20261208/2612.09315v1-a-traceable-clause-level-retrieval-and-evidence-based-question-answering-system-for-tunnel-specifications",
+      "title": "A Traceable Clause-Level Retrieval and Evidence-Based Question Answering System for Tunnel Specifications",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "利用条款层级的层次化检索与结构感知重排定位证据",
+      "first_seen_at": "2026-12-08 07:38:41 UTC",
+      "updated_at": "2026-12-08 07:38:41 UTC"
+    },
+    {
+      "paper_id": "2611.41129v1",
+      "route": "20261129-20261208/2611.41129v1-adanav-query-adaptive-multi-granularity-navigation-for-long-document-understanding",
+      "title": "AdaNav: Query-Adaptive Multi-Granularity Navigation for Long Document Understanding",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "面向长文档的分层树状导航检索",
+      "first_seen_at": "2026-12-08 07:38:41 UTC",
+      "updated_at": "2026-12-08 07:38:41 UTC"
+    },
+    {
+      "paper_id": "2611.41367v1",
+      "route": "20261129-20261208/2611.41367v1-conflict-aware-retrieval-augmented-generation-knowledge-conflict-detection-reranking-and-adaptive-context-selection",
+      "title": "Conflict-Aware Retrieval-Augmented Generation: Knowledge Conflict Detection, Reranking, and Adaptive Context Selection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "实现交叉编码器与LLM列表式重排并结合自适应上下文选择",
+      "first_seen_at": "2026-12-08 07:38:41 UTC",
+      "updated_at": "2026-12-08 07:38:41 UTC"
+    },
+    {
+      "paper_id": "2611.41395v1",
+      "route": "20261129-20261208/2611.41395v1-headmem-turning-an-llms-retrieval-heads-into-a-compact-memory-for-later-question",
+      "title": "HeadMem: Turning an LLM's Retrieval Heads into a Compact Memory for Later Question",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "利用大模型检索头作为紧凑记忆在长文档中定位证据",
+      "first_seen_at": "2026-12-08 07:38:41 UTC",
+      "updated_at": "2026-12-08 07:38:41 UTC"
+    },
+    {
+      "paper_id": "2612.02850v1",
+      "route": "20261129-20261208/2612.02850v1-nemotron-35-embed-and-rerank-open-state-of-the-art-models-for-multimodal-and-multilingual-retrieval",
+      "title": "Nemotron 3.5 Embed and Rerank: Open State-of-the-Art Models for Multimodal and Multilingual Retrieval",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "面向文本与视觉文档检索及重排的开放权重嵌入与重排模型",
+      "first_seen_at": "2026-12-08 07:38:41 UTC",
+      "updated_at": "2026-12-08 07:38:41 UTC"
+    },
+    {
+      "paper_id": "2612.05414v1",
+      "route": "20261129-20261208/2612.05414v1-ontology-rag-zero-llm-index-subject-document-ontologies-and-receiver-typed-virtualset-traversal-for-multi-hop-reasoning",
+      "title": "Ontology-RAG: Zero-LLM-Index Subject-Document Ontologies and Receiver-Typed VirtualSet Traversal for Multi-Hop Reasoning",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "面向多跳RAG的证据检索，解决交叉编码器压低第二跳证据",
+      "first_seen_at": "2026-12-08 07:38:41 UTC",
+      "updated_at": "2026-12-08 07:38:41 UTC"
+    },
+    {
+      "paper_id": "2612.09466v1",
+      "route": "20261129-20261208/2612.09466v1-wikisetrisk-bounded-graph-conditioned-evidence-set-retrieval-for-llm-compiled-wikis",
+      "title": "WikiSetRisk: Bounded Graph-Conditioned Evidence-Set Retrieval for LLM-Compiled Wikis",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "读取预算下证据集选择与图条件检索",
+      "first_seen_at": "2026-12-08 07:38:41 UTC",
+      "updated_at": "2026-12-08 07:38:41 UTC"
+    },
+    {
+      "paper_id": "2612.09880v1",
+      "route": "20261129-20261208/2612.09880v1-when-evidence-metrics-disagree-controlled-evaluation-of-budgeted-multi-hop-question-answering",
+      "title": "When Evidence Metrics Disagree? Controlled Evaluation of Budgeted Multi-Hop Question Answering",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "预算受限多跳问答证据的受控评估",
+      "first_seen_at": "2026-12-08 07:38:41 UTC",
+      "updated_at": "2026-12-08 07:38:41 UTC"
+    },
+    {
+      "paper_id": "2611.39979v1",
+      "route": "20261129-20261208/2611.39979v1-adaptive-temporal-retrieval-for-time-sensitive-question-answering",
+      "title": "Adaptive Temporal Retrieval for Time-Sensitive Question Answering",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "面向问答的稠密索引时间检索策略与日期感知句子选择",
+      "first_seen_at": "2026-12-08 07:38:41 UTC",
+      "updated_at": "2026-12-08 07:38:41 UTC"
+    },
+    {
+      "paper_id": "2611.40413v1",
+      "route": "20261129-20261208/2611.40413v1-sievevl-a-sub-billion-dual-granularity-evidence-reranker-and-localizer-for-multimodal-retrieval-augmented-generation",
+      "title": "SieveVL: A Sub-Billion Dual-Granularity Evidence Reranker and Localizer for Multimodal Retrieval-Augmented Generation",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "双粒度证据重排与定位器，执行候选重排与层次剪枝",
+      "first_seen_at": "2026-12-08 07:38:41 UTC",
+      "updated_at": "2026-12-08 07:38:41 UTC"
+    },
+    {
+      "paper_id": "2611.40954v1",
+      "route": "20261129-20261208/2611.40954v1-compare-before-you-pack-single-pass-joint-evidence-selection-for-long-term-conversational-memory",
+      "title": "Compare Before You Pack: Single-Pass Joint Evidence Selection for Long-Term Conversational Memory",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "长上下文候选上的单次联合证据选择",
+      "first_seen_at": "2026-12-08 07:38:41 UTC",
+      "updated_at": "2026-12-08 07:38:41 UTC"
+    }
+  ]
+}

@@ -1,0 +1,1352 @@
+Beyond Pointwise: Learning Global Ranking Preferences for Efficient LLM
+Reranking
+Lei Huang, Jingrong Xie, Peiying Wang, Jiawei Li, Xianglong Zhai
+Meituan
+Beijing, China
+{huanglei45, xiejingrong, wangpeiying03, lijiawei54, zhaixianglong02}@meituan.com
+Abstract
+Large language model rerankers predominantly follow point-
+wise or listwise paradigms. Pointwise rerankers score query–
+passage pairs independently and therefore support parallel in-
+ference, but conventional pointwise training does not directly
+constrain within-query candidate ordering. Listwise rerankers
+expose candidates jointly and learn such global ranking pref-
+erences, but their candidate windows and sequential rank-
+ing generation incur substantially higher latency. Does learn-
+ing global ranking preferences necessarily require costly list-
+wise inference? We answer this question with GloP, which
+decouples comparison-aware training from listwise deploy-
+ment. During training, GloP groups candidates by query,
+derives all strict ranking preferences implied by each ob-
+served candidate ordering, and applies RankNet to token-
+derived scores alongside token cross-entropy. At inference,
+query grouping and the ranking loss are removed, and the
+model scores candidates independently as in pointwise rerank-
+ing. Across three backbones on BEIR, BRIGHT, and TREC-
+DL, GloP consistently outperforms its pointwise and listwise
+counterparts while maintaining pointwise-level inference ef-
+ficiency. Against strong baselines, it achieves the highest av-
+erage NDCG@10 on each benchmark, outperforming repre-
+sentative pointwise and listwise rerankers as well as rerankers
+enhanced with chain-of-thought reasoning. Applied as a plug-
+in objective, GloP also improves 11 of 12 aggregate results
+for existing fine-tuned rerankers. These findings show that
+global ranking preferences can strengthen ranking effective-
+ness without importing listwise computation into deployment.
+1
+Introduction
+Reranking determines which retrieved passages are priori-
+tized for downstream use in retrieval-augmented generation
+systems. Given a query and a first-stage candidate set, a
+reranker must recover relevance distinctions missed by the
+retriever. Large language models (LLMs) have strengthened
+this stage, but current designs expose a practical tension be-
+tween comparison-aware ranking and deployment efficiency.
+Pointwise rerankers independently score each query–
+passage pair and can batch candidates in parallel. However,
+supervising each pair in isolation does not directly teach the
+model how candidates for the same query should be ordered.
+We refer to all strict within-query comparisons induced by
+Copyright © 2027, Association for the Advancement of Artificial
+Intelligence (www.aaai.org). All rights reserved.
+0.3
+0.5
+1
+2
+5
+10
+Inference latency (seconds/query)
+66
+68
+70
+72
+74
+TREC-DL NDCG@10
+Qwen3-0.6B
+Qwen3-4B
+LLaMA-3.1-8B
+parallel-scoring region
+listwise generation region
+Pointwise
+Listwise
+GloP
+Figure 1: Average TREC-DL NDCG@10 versus inference
+latency for pointwise, listwise, and GloP reranking. GloP
+retains pointwise latency while capturing listwise gains.
+the observed ordering as global ranking preferences. List-
+wise rerankers learn from this information by jointly pro-
+cessing candidates and generating an ordering. RankGPT
+and RankZephyr demonstrate the effectiveness of this for-
+mulation (Sun et al. 2023; Pradeep, Sharifymoghaddam, and
+Lin 2023b), but long candidate contexts, multi-token per-
+mutation generation, and sequential sliding windows lead to
+substantially higher inference latency.
+Does learning global ranking preferences necessarily re-
+quire costly listwise inference? We show that it does not.
+To this end, we introduce GloP—Global Ranking Prefer-
+ences for Pointwise Reranking. GloP learns global ranking
+preferences during training while retaining pointwise infer-
+ence at deployment. Figure 1 compares three fine-tuned LLM
+rerankers under the pointwise, listwise, and GloP paradigms.
+GloP occupies the desirable upper-left region by combining
+stronger effectiveness with low inference latency.
+Figure 2 illustrates how GloP decouples learning global
+ranking preferences from listwise inference. During train-
+ing, GloP groups candidates from the same query, obtains
+a relevance-token score for each query–passage pair, and
+applies a RankNet objective (Burges et al. 2005) to every
+strict preference in the observed ordering. Ordinary token
+cross-entropy and RankNet jointly update the same point-
+arXiv:2612.02056v2  [cs.AI]  3 Dec 2026
+
+
+sB
+Pointwise
+Independent candidate scoring
+Fast Parallel Inference
+✓
+(q, A)
+(q, B)
+(q, C)
+Pointwise prompt
+SYSTEM  You are RankLLM.
+USER
+query: {query}
+passage: {passage}
+Determine whether the passage is
+relevant to the query.
+Provide a binary relevance
+judgment (0 or 1).
+OUTPUT  Relevance: 0 or 1
+sA
+sB
+sC
+×
+No Global
+View
+Listwise
+Joint candidate interaction
+…
+Listwise prompt
+SYSTEM  You are RankLLM.
+USER
+Rank N passages by relevance to:
+{query}
+[A] {passage A}
+[B] {passage B} ...
+List identifiers in descending
+relevance order.
+Only output the ranking.
+OUTPUT
+[C] > [A] > [B] > ...
+C > A > B
+>...
+Sequential
+Inference
+GloP: Global Ranking Preferences for Pointwise Reranking
+Fast Parallel Inference
+✓
++
+Global Preferences
+✓
+Training-only Query Group
+Ranking Label
+yA
+yB
+yC
+Pointwise prompt
+SYSTEM  You are RankLLM.
+USER
+query: {query}
+passage: {passage}
+Determine whether the passage is
+relevant to the query.
+Provide a binary relevance
+judgment (0 or 1).
+OUTPUT  Relevance: 0 or 1
+sA
+sC
+Pointwise CE
+Ranking Preference Loss
+yC > yA > yB⇅
+sA > sB > sC
+Joint Training
+Objective
+A
+B
+C
+A
+B
+C
+B
+C
+Window1
+Window2
+(q, A)
+(q, B)
+(q, C)
+A
+B
+C
+●  LLM Reranker
+●  LLM Reranker
+●  LLM Reranker
+logit
+logit
+logit
+logit
+logit
+logit
+Global Preferences
+✓
+Figure 2: Overview of pointwise, listwise, and GloP reranking paradigms. GloP learns global ranking preferences during
+training while retaining independent pointwise scoring at deployment.
+wise reranker. At inference, the reranker uses neither query
+grouping nor the ranking objective; it scores candidates in-
+dependently and sorts them by their pointwise scores. This
+separation distinguishes GloP from listwise rerankers that
+jointly encode candidate windows or generate permutations
+at deployment. Global ranking preferences are constructed
+only as training supervision; they do not change the deployed
+computation graph. GloP therefore preserves parallel candi-
+date batching, short relevance responses, and compatibility
+with existing pointwise reranking pipelines.
+We evaluate this design across three backbones on BEIR
+(Thakur et al. 2021), BRIGHT (Su et al. 2024), and TREC-
+DL (Craswell et al. 2020, 2021). GloP outperforms its point-
+wise and listwise counterparts in all nine evaluated settings
+while maintaining pointwise-level inference efficiency. Com-
+pared with pointwise training on the Qwen3-4B backbone,
+GloP raises the average NDCG@10 from 50.31 to 54.30
+on BEIR, from 20.17 to 23.15 on BRIGHT, and from 68.52
+to 73.40 on TREC-DL. Its TREC-DL latency is 0.68 sec-
+onds per query, identical to that of its pointwise counter-
+part and substantially lower than the 7.45 seconds required
+by the corresponding listwise pipeline. Objective, integra-
+tion, and plug-in studies further examine how global ranking
+preferences should enter training and whether the objective
+transfers to existing fine-tuned rerankers.
+Our contributions are threefold:
+• We introduce GloP, which decouples learning global
+ranking preferences from listwise inference. GloP
+achieves listwise-level effectiveness while maintaining
+pointwise-level inference efficiency.
+• We show that GloP can serve as a plug-in training objec-
+tive to further enhance existing fine-tuned LLM rerankers,
+improving 11 of 12 aggregate results without modifying
+their architectures or inference procedures.
+• We systematically study GloP across three benchmark
+suites and 22 constituent datasets through controlled
+paradigm comparisons, strong baseline evaluation, plug-
+in transfer, objective analysis, and integration studies.
+2
+Related Work
+Pointwise LLM rerankers.
+Pointwise rerankers assign
+one score to each query–passage pair. BERT cross-encoders
+established this independent scoring interface (Nogueira and
+Cho 2019), and monoT5 recast it as relevance-token gen-
+eration (Nogueira et al. 2020). Subsequent work has im-
+proved pointwise ranking through zero-shot query genera-
+tion (Sachan et al. 2022), LLM-generated training examples
+(Bonifacio et al. 2022; Dai et al. 2023), ranking-specific
+T5 objectives (Zhuang et al. 2023), LLM fine-tuning (Ma
+et al. 2023a), and finer-grained relevance labels (Zhuang
+et al. 2024). Recent reasoning and reinforcement-learning
+rerankers, including Rank1, ERank, and ProRank, also re-
+tain pointwise deployment (Weller et al. 2025; Cai et al.
+2026; Li et al. 2025); Qwen3-Reranker similarly derives a
+score from binary relevance-token probabilities (Zhang et al.
+2025b). These methods preserve efficient independent scor-
+ing, but conventional token supervision leaves the order-
+ing among passages for the same query underconstrained.
+GloP addresses this limitation directly: it retains the same
+pointwise interface while training its scores against explicit
+within-query global ranking preferences.
+Listwise LLM rerankers.
+Recent work on listwise LLM
+reranking has explored several directions, including elicit-
+ing or distilling list generation, reducing decoding cost, and
+varying the granularity of candidate comparison. Prompted
+
+
+methods such as RankGPT demonstrated that jointly ex-
+posing candidate windows can elicit strong zero-shot rank-
+ings (Sun et al. 2023; Ma et al. 2023b), while RankVicuna
+and RankZephyr distilled this behavior into open models
+(Pradeep, Sharifymoghaddam, and Lin 2023a,b). To reduce
+list-generation cost, FIRST derives a complete ranking from
+the logits of a single decoded token, while ListT5 and LiT5
+use more efficient encoder–decoder formulations (Reddy
+et al. 2024; Yoon et al. 2024; Tamber, Pradeep, and Lin 2023).
+Other work introduces explicit reasoning or alternative com-
+parison granularity: Rank-R1 and Rearank learn from candi-
+date groups or list outputs (Zhuang et al. 2025; Zhang et al.
+2025a), while setwise prompting selects from a small group
+(Zhuang, Koopman, and Zuccon 2023). Despite their dif-
+ferent objectives and decoding strategies, these approaches
+require candidate interaction during deployment. GloP in-
+stead confines candidate interaction to the construction of
+training supervision and removes it entirely at inference.
+Learning-to-rank
+objectives.
+Learning-to-rank
+objec-
+tives range from pairwise preference learning, including
+RankSVM, RankNet, and LambdaRank (Joachims 2002;
+Burges et al. 2005; Burges, Ragno, and Le 2006), to listwise
+and metric-aware optimization, including ListNet, ListMLE,
+ApproxNDCG, LambdaLoss, and NeuralNDCG (Cao et al.
+2007; Xia et al. 2008; Qin, Liu, and Li 2010; Wang et al. 2018;
+Pobrotyn and Bialobrzeski 2021). These objectives directly
+supervise observed candidate orderings. GloP incorporates
+a learning-to-rank objective into pointwise training, thereby
+enabling the model to learn global ranking preferences.
+3
+GloP: Global Ranking Preferences for
+Pointwise Reranking
+3.1
+Problem Formulation
+For a query q, let Dq = {di}K
+i=1 be a candidate set. A
+pointwise LLM reranker receives (q, di) and is trained to
+emit one of two relevance tokens, denoted + and −. Let z+
+i
+and z−
+i be the corresponding logits at the supervised response
+position. We define
+si = z+
+i −z−
+i ,
+pi = σ(si).
+(1)
+The sigmoid is monotonic, so sorting by pi or si yields the
+same ranking. This scoring rule requires one forward pass
+per pair and allows all candidates for a query to be batched.
+Standard pointwise supervised fine-tuning (SFT) provides
+absolute supervision for each example but does not directly
+constrain the relative ordering between si and sj. GloP adds
+such constraints during training while leaving Equation 1
+unchanged at inference.
+3.2
+Pointwise Relevance Objective
+Let ti be the target relevance response for (q, di). We re-
+tain the model’s standard token-level autoregressive cross-
+entropy,
+LCE(q) = −1
+K
+K
+X
+i=1
+log Pθ(ti | q, di).
+(2)
+This is the ordinary SFT loss over non-ignored response
+tokens, rather than a separately introduced classification
+head. It preserves alignment between training and the 0/1
+relevance-token interface used at deployment.
+3.3
+Query-Grouped Global Ranking Preferences
+Training examples are grouped by query. Let yi denote an
+oracle gradeconsistent withthe observedstrict ordering,such
+that yi > yj when di should rank above dj. We construct
+Pq = {(i, j) | yi > yj},
+(3)
+which contains all K(K −1)/2 ordered preferences for a
+strict ordering of K candidates. The oracle grades yi deter-
+mine only which comparisons are supervised; the learned
+relevance scores remain the token-derived si from Equa-
+tion 1.
+We apply the RankNet logistic objective to the resulting
+preference set,
+Lrank(q) =
+1
+|Pq|
+X
+(i,j)∈Pq
+log (1 + exp [−(si −sj)]) . (4)
+The loss encourages every higher-ranked candidate in the
+observed group to receive a larger pointwise score. Although
+each summand is pairwise, complete coverage of the strict
+order propagates supervision across the full candidate group.
+This group-wide coverage provides a global view of candi-
+date relevance ordering; it does not imply joint candidate
+encoding or listwise inference.
+3.4
+Joint Training and Pointwise Inference
+The final objective is
+LGloP = Eq [LCE(q) + λLrank(q)] .
+(5)
+The two terms supervise the same token-derived score from
+complementary views. Equation 2 anchors the generated 0/1
+relevance response required by the pointwise interface, while
+Equation 4 constrains score differences across the query
+group. The joint objective therefore adds global ranking pref-
+erences without replacing the deployable relevance-token be-
+havior.
+3.5
+Training Cost and Pointwise Deployment
+Query grouping changes only the loss computation. The
+model still performs the same K query–passage forward
+evaluations as in pointwise SFT; after obtaining the K scalar
+scores, GloP forms a vectorized pair matrix and evaluates
+Equation 4. This scalar operation is quadratic in group size
+but introduces no additional LLM forward pass, so its cost is
+small relative to model computation.
+At inference, only Equation 1 is evaluated. The ranking
+loss and query grouping disappear, and the reranker indepen-
+dently scores the K candidates using the same batching and
+sorting interface as the pointwise baseline. This deployment
+complexity is the practically important quantity: unlike the
+evaluated listwise pipeline, GloP requires neither sequential
+windows nor ranking-token generation.
+
+
+Backbone
+Paradigm
+BEIR
+BRIGHT
+TREC-DL
+Latency (s)
+Qwen3-0.6B
+Pointwise
+44.95
+12.73
+65.40
+0.31
+Listwise
+48.80
+15.83
+68.98
+4.25
+GloP
+49.60
+16.64
+69.40
+0.31
+Qwen3-4B
+Pointwise
+50.31
+20.17
+68.52
+0.68
+Listwise
+52.63
+17.56
+72.95
+7.45
+GloP
+54.30
+23.15
+73.40
+0.68
+LLaMA-3.1-8B
+Pointwise
+48.23
+11.09
+68.64
+1.03
+Listwise
+52.95
+17.30
+72.48
+9.64
+GloP
+53.47
+17.82
+72.85
+1.03
+Table 1: Controlled paradigm comparison of performance and inference latency. Latency is the average per-query inference time
+on TREC-DL 2019.
+4
+Experimental Setup
+4.1
+Training Dataset
+We use the open RankZephyr training set (Pradeep, Sharify-
+moghaddam, and Lin 2023b). Each record provides a query,
+a group of candidate passages, and their global ordering,
+but not a binary relevance label for every query–passage
+pair. We use GPT-5.4 to annotate each pair as relevant or
+irrelevant for pointwise training with the prompt provided
+in Section B.1 of the Technical Supplement, then discard
+query groups whose pointwise labels are uniformly posi-
+tive or uniformly negative. The resulting aligned set contains
+28,304 queries and 394,153 query–passage instances, aver-
+aging 13.93 candidates per query. All experiments use the
+same filtered query set.
+4.2
+Benchmarks
+We evaluate on three public benchmark suites commonly
+used in recent LLM reranking studies: BEIR, BRIGHT, and
+TREC-DL (Sun et al. 2023; Zhang et al. 2025a; Cai et al.
+2026). We use NDCG@10 as the evaluation metric (Järvelin
+and Kekäläinen 2002). For BEIR, we follow RankGPT’s se-
+lection of eight subsets (Sun et al. 2023): TREC-Covid, NF-
+Corpus, Touché-2020, DBPedia, SciFact, Signal-1M, TREC-
+News, and Robust04 (Thakur et al. 2021). BRIGHT contains
+12 reasoning-intensive retrieval tasks (Su et al. 2024), while
+TREC-DL comprises the 2019 and 2020 passage-ranking
+tracks (Craswell et al. 2020, 2021).
+4.3
+Baselines
+Our controlled paradigm comparison uses pointwise, list-
+wise, and GloP variants initialized from Qwen3-0.6B,
+Qwen3-4B, and LLaMA-3.1-8B. We separately compare
+with strong existing baselines: the listwise RankGPT (Sun
+et al. 2023), RankZephyr (Pradeep, Sharifymoghaddam, and
+Lin 2023b), and Rearank (Zhang et al. 2025a) models; the
+setwise Rank-R1 (Zhuang et al. 2025) model; and the point-
+wise Rank1 (Weller et al. 2025), ERank (Cai et al. 2026),
+ProRank (Li et al. 2025), and Qwen3-Reranker (Zhang et al.
+2025b) models.
+4.4
+Implementation Details
+On all three benchmarks, each method reranks the top 100
+BM25 candidates retrieved with Pyserini (Lin et al. 2021);
+evaluation uses the rank-llm pipeline (Sharifymoghad-
+dam et al. 2025). For the comparison on BEIR, we reproduce
+the Signal-1M, TREC-News, and Robust04 results using the
+baselines’ official checkpoints; all other baseline results are
+taken from the corresponding papers, where they were re-
+ported under the same retrieval setting. Following common
+practice (Sun et al. 2023; Pradeep, Sharifymoghaddam, and
+Lin 2023b), listwise inference uses windows of 20 candidates
+with stride 10 and processes the windows sequentially. All
+paradigm-study models are fine-tuned in bf16 for one epoch
+with full-parameter SFT, a learning rate of 5 × 10−6, cosine
+decay, and a 10% warm-up ratio. Complete per-task results
+and prompt formats are provided in the Technical Supple-
+ment.
+4.5
+Latency Protocol
+To assess inference and deployment efficiency, we measure
+wall-clock reranking time per query for 100 candidates. To
+approximate the user-perceived latency of real-world on-
+line deployment, we process and time each query separately
+without cross-query batching, and report the mean over the
+TREC-DL 2019 dataset. Within each query, pointwise and
+GloP batch the independent query–passage pairs. Listwise
+inference follows the sliding-window procedure described in
+Section 4.4.
+5
+Main Results
+5.1
+RQ1: Does GloP Combine Pointwise
+Efficiency with Listwise Effectiveness?
+Table 1 provides a controlled comparison of the three
+paradigms under aligned training data and backbones. GloP
+outperforms its pointwise and listwise counterparts across
+all evaluated backbones and benchmark suites. Qwen3-4B
+illustrates the pattern: GloP outperforms both pointwise and
+listwise training on BEIR, BRIGHT, and TREC-DL, reach-
+ing 54.30, 23.15, and 73.40 NDCG@10, respectively. At a
+finer granularity, GloP outperforms the corresponding point-
+wise model in 57 of 60 task-level comparisons reported in
+
+
+Method
+Params. Inference
+Covid
+NFC.
+Touché
+DBP.
+SciF.
+Signal
+News
+Robust04
+Avg.
+BM25
+–
+First stage
+59.47
+33.75
+44.22
+31.80
+67.89
+33.05
+39.52
+40.70
+43.80
+RankGPT
+GPT-4
+Listwise
+84.92
+39.05
+36.47
+45.79
+77.61
+34.20
+51.24
+60.98
+53.78
+RankZephyr
+7B
+Listwise
+83.54
+38.38
+31.01
+44.34
+75.18
+31.44
+52.35
+54.19
+51.30
+Rank-R1
+7B
+Setwise+CoT
+82.20
+35.97
+29.00
+43.43
+74.47
+33.08
+50.60
+54.46
+50.40
+Rearank
+7B
+Listwise+CoT
+81.28
+35.20
+36.10
+45.23
+75.02
+35.95
+51.67
+56.89
+52.17
+ProRank
+1.5B
+Pointwise
+80.43
+36.38
+35.22
+45.52
+80.85
+30.62
+50.33
+52.89
+51.53
+Qwen3-Reranker 4B
+Pointwise
+84.99
+39.25
+38.52
+46.65
+79.89
+33.29
+50.96
+56.71
+53.83
+Rank1
+7B
+Pointwise+CoT
+81.90
+36.20
+22.80
+38.90
+77.20
+26.54
+43.89
+64.42
+48.98
+ERank
+4B
+Pointwise+CoT
+79.60
+35.10
+29.90
+39.10
+73.10
+28.75
+46.12
+61.98
+49.21
+ERank
+14B
+Pointwise+CoT
+81.80
+35.00
+31.30
+38.50
+74.20
+26.93
+44.21
+62.54
+49.31
+GloP (ours)
+4B
+Pointwise
+86.77
+39.77
+35.14
+46.17
+78.75
+31.69
+51.30
+64.76
+54.30
+Table 2: Results (NDCG@10) on each subset of the BEIR benchmark. Bold: best; underline: runner-up.
+Method
+StackExchange
+Coding
+Theorem-based
+Avg.
+Bio.
+Earth
+Econ.
+Psy.
+Rob.
+Stack.
+Sus.
+Leet.
+Pony
+AoPS
+TheoQ.
+TheoT.
+BM25
+18.2
+27.9
+16.5
+13.4
+10.9
+16.3
+16.1
+24.7
+4.3
+6.5
+7.3
+2.1
+13.7
+RankGPT (GPT-4)
+33.8
+34.2
+16.7
+27.0
+22.3
+27.7
+11.1
+3.4
+15.6
+1.2
+0.2
+8.6
+17.0
+RankZephyr-7B
+21.9
+23.7
+14.4
+10.3
+7.6
+13.7
+16.6
+24.7
+6.5
+6.8
+2.0
+7.3
+13.0
+Rank-R1-7B
+23.4
+29.2
+16.4
+23.0
+17.0
+10.9
+25.9
+15.8
+4.8
+5.8
+7.1
+9.3
+15.7
+Rearank-7B
+23.2
+26.7
+17.2
+22.7
+18.2
+16.7
+25.3
+26.8
+7.2
+7.5
+7.7
+9.7
+17.4
+ProRank-1.5B
+16.7
+28.2
+13.4
+20.9
+14.5
+17.1
+19.4
+19.7
+7.4
+9.5
+11.8
+9.9
+15.7
+Qwen3-Reranker-4B
+24.1
+33.7
+18.3
+25.2
+22.8
+24.0
+22.3
+33.0
+7.9
+9.9
+12.6
+10.9
+20.4
+Rank1-7B
+31.6
+34.4
+18.0
+23.5
+16.7
+18.6
+22.9
+20.1
+9.4
+4.5
+9.4
+9.9
+18.2
+ERank-4B
+30.4
+42.5
+21.5
+27.7
+22.4
+22.9
+24.0
+31.6
+14.6
+11.0
+12.1
+11.4
+22.7
+ERank-14B
+31.2
+43.6
+25.8
+27.8
+23.1
+23.9
+24.6
+29.8
+16.8
+8.6
+10.5
+11.9
+23.1
+GloP-4B (ours)
+30.8
+41.2
+22.8
+30.7
+19.7
+22.3
+27.5
+31.4
+19.9
+7.3
+12.8
+11.5
+23.2
+Table 3: Results (NDCG@10) on each subset of the BRIGHT benchmark. Bold: best; underline: runner-up.
+Section A.3 of the Technical Supplement. These gains span
+model scales and retrieval tasks rather than being driven by
+a single benchmark.
+The effectiveness gains do not alter deployment. As shown
+in Figure 1, GloP remains in the pointwise latency region at
+every model scale, whereas listwise reranking is substantially
+slower because it processes candidate windows sequentially
+and generates multi-token ranking outputs. For Qwen3-4B,
+GloP and pointwise inference both take 0.68 seconds per
+query, compared with 7.45 seconds for listwise inference.
+Together, these results answer RQ1 affirmatively: by learn-
+ing global ranking preferences, GloP outperforms its list-
+wise counterparts while retaining pointwise-level inference
+efficiency.
+5.2
+RQ2: How Does GloP Compare with Strong
+Reranker Baselines?
+Table 2 reports comparison results on BEIR, whereas Ta-
+ble 3 reports results on BRIGHT. The comparisons cover
+pointwise methods (ProRank, Qwen3-Reranker, Rank1, and
+ERank), listwise methods (RankGPT, RankZephyr, and Rear-
+ank), and the setwise method Rank-R1. Among them,
+Rank1, ERank, Rearank, and Rank-R1 incorporate Chain-
+of-Thought (CoT) reasoning.
+On BEIR, GloP-4B achieves the best average of
+54.30 NDCG@10, outperforming Qwen3-Reranker-4B and
+RankGPT by 0.47 and 0.52 points, respectively. It leads on
+Covid, NFCorpus, and Robust04, indicating that the aggre-
+gate improvement is not driven by one collection. The gains
+are not uniform across every subset: Qwen3-Reranker re-
+mains stronger on Touché-2020, while ProRank leads Sci-
+Fact. On BRIGHT, GloP-4B obtains the highest aggregate
+score of 23.2, exceeding the 14B ERank model. It leads four
+tasks spanning StackExchange, Coding, and Theorem-based
+retrieval. Across both BEIR and BRIGHT, GloP-4B outper-
+forms every displayed 7B–14B baseline. It also surpasses
+all evaluated CoT-enhanced rerankers, including Rank-R1,
+Rearank, Rank1, and both ERank variants, without requiring
+CoT generation or listwise inference.
+Figure 3 extends the baseline comparison to TREC-DL
+2019 by jointly reporting effectiveness and inference latency.
+GloP-4B reaches 75.52 NDCG@10 at 0.68 seconds per
+query. It achieves the highest displayed effectiveness while
+remaining in the sub-second pointwise regime and is only
+0.28 seconds slower than the much smaller ProRank-1.5B. By
+
+
+GloP-4B (ours)
+Qwen3-Reranker-4B
+ProRank-1.5B
+RankZephyr-7B
+Rank1-7B
+ERank-4B
+Rearank-7B
+Effectiveness
+Latency
+69
+71
+73
+75
+0.5 1
+10
+100
+75.52
+0.68s
+74.09
+0.68s
+73.00
+0.40s
+73.90
+11.38s
+69.00
+8.18s
+71.10
+7.42s
+74.16
+79.46s
+Pointwise
+Listwise
+CoT
+Figure 3: TREC-DL 2019 effectiveness (NDCG@10) and la-
+tency of representative rerankers. GloP achieves the highest
+displayed effectiveness while retaining low latency.
+contrast, the evaluated listwise and CoT-enhanced baselines
+require 7.42–79.46 seconds. Listwise rerankers commonly
+process sliding candidate windows sequentially and autore-
+gressively generate multi-token ranking sequences, which are
+substantially longer than the single relevance-token output of
+pointwise rerankers. CoT-enhanced rerankers add further au-
+toregressive decoding to generate reasoning traces, making
+their latency dependent on the generated reasoning length.
+The comparison highlights GloP’s favorable operating point
+relative to strong baselines: high ranking effectiveness to-
+gether with fast pointwise inference. The same effectiveness–
+efficiency pattern also appears in the controlled comparison
+of RQ1. Detailed results for both TREC-DL 2019 and TREC-
+DL 2020 are provided in Section A.1 of the Technical Sup-
+plement.
+5.3
+RQ3: Can GloP Further Improve Existing
+Fine-Tuned LLM Rerankers?
+Figure 4 applies GloP as continued training to four existing
+fine-tuned LLM rerankers. Across four rerankers and three
+benchmark suites, GloP improves 11 of the 12 aggregate
+results. The gains span all three benchmarks for ProRank-
+1.5B, Qwen3-Reranker-0.6B, and bge-reranker-v2-gemma,
+as well as BRIGHT and TREC-DL for Qwen3-Reranker-4B.
+The largest gain is 6.73 points on BEIR for bge-reranker-v2-
+gemma, followed by 3.63 points on TREC-DL for Qwen3-
+Reranker-0.6B. The only decrease is 0.74 points on BEIR for
+Qwen3-Reranker-4B. These broad improvements support the
+use of GloP as a transferable objective to strengthen already
+fine-tuned pointwise LLM rerankers without changing their
+inference procedure.
+40
+50
+BEIR
++1.10
++0.35
+-0.74
++6.73
+10
+20
+BRIGHT
++1.06
++1.36
++1.90
++0.51
+ProRank
+1.5B
+Qwen3-
+Reranker-0.6B
+Qwen3-
+Reranker-4B
+bge-reranker-
+v2-gemma
+65
+70
+75
+TREC-DL
++1.73
++3.63
++1.82
++2.54
+NDCG@10
+Original
++ GloP training
+Figure 4: Plug-in transfer to existing fine-tuned LLM
+rerankers; annotations show absolute NDCG@10 changes.
+Backbone
+Objective
+BEIR BRIGHT TREC-DL
+Qwen3-0.6B CE only
+45.08
+11.80
+65.52
+RankNet only
+47.99
+13.39
+68.74
+CE + RankNet 49.60
+16.64
+69.40
+Qwen3-4B
+CE only
+50.31
+20.17
+68.52
+RankNet only
+36.12
+4.77
+67.28
+CE + RankNet 54.30
+23.15
+73.40
+Table 4: Performance of different training objectives.
+6
+Objective and Integration Analysis
+6.1
+Why Joint Supervision Matters
+Table 4 compares training with CE-only, RankNet-only, and
+their joint objective for Qwen3-0.6B and Qwen3-4B. The
+joint objective performs best across all backbones and bench-
+mark suites, confirming that absolute relevance and global
+ranking preferences are complementary. CE preserves the
+0/1 relevance-token interface, whereas RankNet constrains
+within-query score differences. The RankNet-only objective
+outperforms the CE-only objective for Qwen3-0.6B but be-
+comes unstable for Qwen3-4B, with BEIR and BRIGHT
+dropping sharply to 36.12 and 4.77. Using only the RankNet
+ranking loss may cause catastrophic forgetting of the model’s
+ability to discriminate between the 0 and 1 relevance to-
+kens. In other words, RankNet can improve relative score
+differences without preserving absolute relevance-token dis-
+crimination. Joint supervision addresses this problem: CE
+anchors the 0/1 token probabilities, while RankNet learns
+global ranking preferences.
+6.2
+How Should Global Ranking Preferences Be
+Integrated?
+Pointwise relevance labels and within-query rankings pro-
+vide pointwise discrimination and listwise ranking signals,
+respectively. We compare four ways to integrate these signals.
+
+
+Backbone
+Integration
+BEIR BRIGHT TREC-DL
+Qwen3-0.6B Data-level
++1.36
+-2.84
++0.99
+Prompt-level
++4.57
++2.65
++3.82
+Loss-level (GloP) +4.65
++3.91
++4.00
+Qwen3-4B
+Data-level
++0.28
+-1.08
++1.05
+Prompt-level
++1.85
+-2.13
++3.84
+RL-level (ERank)
+-1.10
++2.53
++0.38
+Loss-level (GloP) +3.99
++2.98
++4.88
+Table 5: NDCG@10 gains over pointwise SFT for alternative
+integration strategies.
+Data-level integration mixes pointwise and listwise exam-
+ples while retaining the standard autoregressive SFT loss.
+Prompt-level integration uses a single candidate-window
+prompt to elicit both binary relevance judgments and a rank-
+ing sequence. RL-level integration, represented by ERank,
+incorporates the ranking signal through reinforcement learn-
+ing. Loss-level integration, instantiated by GloP, keeps every
+input pointwise and jointly applies CE and RankNet to the
+same token-derived scores. Exact prompts are provided in
+the Technical Supplement.
+Table 5 shows that loss-level integration is the only strat-
+egy with positive gains on every benchmark suite for both
+backbones. Data-level integration degrades performance on
+BRIGHT, while prompt-level and RL-level integration yield
+inconsistent results across different backbones and bench-
+mark suites, with improvements in some settings but degra-
+dation in others. These results show that combining pointwise
+discrimination and listwise ranking signals at the loss level
+is more effective and stable than integrating them through
+training examples, prompts, or reinforcement learning. By
+applying CE and RankNet to the same pointwise scores,
+GloP preserves absolute relevance discrimination while di-
+rectly learning global ranking preferences.
+6.3
+Ranking Weight and Optimization Dynamics
+Figure 5 examines how the weight of the RankNet loss af-
+fects GloP across the three benchmark suites. Increasing the
+weight λ from 0 to 0.5 produces a marked performance jump
+on every suite, demonstrating the importance of global rank-
+ing preference supervision. As λ increases further, BEIR and
+TREC-DL broadly plateau, while BRIGHT generally bene-
+fits from larger coefficients despite a non-monotonic trend.
+We therefore use λ = 1 across all experiments instead of
+tuning it separately for each benchmark.
+Figure 6 analyzes the evolution of the CE loss, RankNet
+loss, and joint objective during GloP training. CE decreases
+rapidly at the beginning of training, indicating that the model
+adapts quickly to pointwise relevance discrimination. Learn-
+ing global ranking preferences is more difficult, so RankNet
+decreases more gradually and remains active after CE has
+largely converged, continuing to constrain within-query or-
+dering. Accordingly, the joint objective continues to decrease
+after the initial rapid drop in CE. This sustained ranking sig-
+nal helps prevent overfitting to pointwise supervision, while
+CE preserves the deployable relevance-token interface.
+0
+0.5
+1
+1.5
+2
+4
+10
+RankNet coefficient λ
+0
+1
+2
+3
+4
+5
+6
+Δ NDCG@10 from λ = 0
+main: λ = 1
+BEIR
+BRIGHT
+TREC-DL
+Figure 5: Sensitivity to the RankNet coefficient for the
+Qwen3-0.6B backbone. The shaded setting (λ = 1) is used
+in the main experiments.
+Figure 6: Training dynamics of Qwen3-0.6B under the GloP
+paradigm. Token CE and the joint objective use the left axis;
+RankNet uses the right axis.
+7
+Conclusion
+We introduced GloP, a training paradigm that learns query-
+level ranking preferences while preserving independent
+pointwise scoring at inference. Across three backbones on
+BEIR, BRIGHT, and TREC-DL, GloP consistently improves
+pointwise rerankers while preserving pointwise latency. It is
+also competitive with or superior to strong listwise and CoT-
+enhanced baselines, without requiring listwise or reasoning
+generation at deployment. As a plug-in training objective,
+GloP delivers broad improvements across existing fine-tuned
+LLM rerankers without changing their inference procedures.
+Our systematic analyses further confirm the complementary
+roles of absolute relevance supervision and global ranking
+preferences, showing that comparison-aware learning does
+not require listwise inference. Future work will address con-
+flicts between the two signals under noisy labels and incom-
+plete judgments.
+
+
+References
+Bonifacio, L. H.; Jeronymo, V.; Abonizio, H. Q.; Campiotti,
+I.; Fadaee, M.; Lotufo, R.; and Nogueira, R. 2022. InPars:
+Data Augmentation for Information Retrieval Using Large
+Language Models. In Proceedings of the 45th International
+ACM SIGIR Conference on Research and Development in
+Information Retrieval, 2387–2392.
+Burges, C.; Shaked, T.; Renshaw, E.; Lazier, A.; Deeds, M.;
+Hamilton, N.; and Hullender, G. 2005. Learning to Rank
+Using Gradient Descent. In Proceedings of the 22nd Inter-
+national Conference on Machine Learning, 89–96.
+Burges, C. J. C.; Ragno, R.; and Le, Q. V. 2006. Learning
+to Rank with Nonsmooth Cost Functions. In Advances in
+Neural Information Processing Systems 19, 193–200.
+Cai, Y.; Zhang, Y.; Long, D.; Li, M.; Xie, P.; and Zheng,
+W. 2026. ERank: Fusing Supervised Fine-Tuning and Rein-
+forcement Learning for Effective and Efficient Text Rerank-
+ing. In Proceedings of the AAAI Conference on Artificial
+Intelligence.
+Cao, Z.; Qin, T.; Liu, T.-Y.; Tsai, M.-F.; and Li, H. 2007.
+Learning to Rank: From Pairwise Approach to Listwise Ap-
+proach. In Proceedings of the 24th International Conference
+on Machine Learning, 129–136.
+Craswell, N.; Mitra, B.; Yilmaz, E.; Campos, D.; and
+Voorhees, E. M. 2020. Overview of the TREC 2019 Deep
+Learning Track. In Text REtrieval Conference.
+Craswell, N.; Mitra, B.; Yilmaz, E.; Campos, D.; and
+Voorhees, E. M. 2021. Overview of the TREC 2020 Deep
+Learning Track. In Text REtrieval Conference.
+Dai, Z.; Zhao, V. Y.; Ma, J.; Luan, Y.; Ni, J.; Lu, J.; Bakalov,
+A.; Guu, K.; Hall, K. B.; and Chang, M.-W. 2023. Promp-
+tagator: Few-Shot Dense Retrieval From 8 Examples. In
+International Conference on Learning Representations.
+Järvelin, K.; and Kekäläinen, J. 2002.
+Cumulated Gain-
+Based Evaluation of IR Techniques. ACM Transactions on
+Information Systems, 20(4): 422–446.
+Joachims, T. 2002. Optimizing Search Engines Using Click-
+through Data. In Proceedings of the Eighth ACM SIGKDD
+International Conference on Knowledge Discovery and Data
+Mining, 133–142.
+Li, X.; Shakir, A.; Huang, R.; Lipp, J.; and Li, J. 2025.
+ProRank: Prompt Warmup via Reinforcement Learning
+for Small Language Models Reranking.
+arXiv preprint
+arXiv:2506.03487.
+Lin, J.; Ma, X.; Lin, S.-C.; Yang, J.-H.; Pradeep, R.; and
+Nogueira, R. 2021.
+Pyserini: A Python Toolkit for Re-
+producible Information Retrieval Research with Sparse and
+Dense Representations. In Proceedings of the 44th Interna-
+tional ACM SIGIR Conference on Research and Development
+in Information Retrieval.
+Ma, X.; Wang, L.; Yang, N.; Wei, F.; and Lin, J. 2023a.
+Fine-Tuning LLaMA for Multi-Stage Text Retrieval. arXiv
+preprint arXiv:2310.08299.
+Ma, X.; Zhang, X.; Pradeep, R.; and Lin, J. 2023b. Zero-
+Shot Listwise Document Reranking with a Large Language
+Model. arXiv preprint arXiv:2305.02156.
+Nogueira, R.; and Cho, K. 2019. Passage Re-ranking with
+BERT. arXiv preprint arXiv:1901.04085.
+Nogueira, R.; Jiang, Z.; Pradeep, R.; and Lin, J. 2020. Doc-
+ument Ranking with a Pretrained Sequence-to-Sequence
+Model. In Findings of the Association for Computational
+Linguistics: EMNLP 2020, 708–718.
+Pobrotyn, P.; and Bialobrzeski, R. 2021. NeuralNDCG: Di-
+rect Optimisation of a Ranking Metric via Differentiable
+Relaxation of Sorting. In Proceedings of the ACM SIGIR
+Workshop on eCommerce.
+Pradeep, R.; Sharifymoghaddam, S.; and Lin, J. 2023a.
+RankVicuna: Zero-Shot Listwise Document Reranking with
+Open-Source Large Language Models.
+arXiv preprint
+arXiv:2309.15088.
+Pradeep, R.; Sharifymoghaddam, S.; and Lin, J. 2023b.
+RankZephyr: Effective and Robust Zero-Shot Listwise
+Reranking Is a Breeze! arXiv preprint arXiv:2312.02724.
+Qin, T.; Liu, T.-Y.; and Li, H. 2010. A General Approximation
+Framework for Direct Optimization of Information Retrieval
+Measures. Information Retrieval, 13(4): 375–397.
+Reddy, R. G.; Doo, J.; Xu, Y.; Sultan, M. A.; Swain, D.;
+Sil, A.; and Ji, H. 2024.
+FIRST: Faster Improved List-
+wise Reranking with Single Token Decoding. arXiv preprint
+arXiv:2406.15657.
+Sachan, D.; Lewis, M.; Joshi, M.; Aghajanyan, A.; Yih, W.-t.;
+Pineau, J.; and Zettlemoyer, L. 2022. Improving Passage Re-
+trieval with Zero-Shot Question Generation. In Proceedings
+of the 2022 Conference on Empirical Methods in Natural
+Language Processing, 3781–3797.
+Sharifymoghaddam, S.; Pradeep, R.; Slavescu, A.; Nguyen,
+R.; Xu, A.; Chen, Z.; Zhang, Y.; Chen, Y.; Xian, J.; and Lin,
+J. 2025. RankLLM: A Python Package for Reranking with
+LLMs. In Proceedings of the 48th International ACM SIGIR
+Conference on Research and Development in Information
+Retrieval.
+Su, H.; et al. 2024. BRIGHT: A Realistic and Challeng-
+ing Benchmark for Reasoning-Intensive Retrieval.
+arXiv
+preprint arXiv:2407.12883.
+Sun, W.; Yan, L.; Ma, X.; Wang, S.; Ren, P.; Chen, Z.; Yin,
+D.; and Ren, Z. 2023. Is ChatGPT Good at Search? Inves-
+tigating Large Language Models as Re-Ranking Agents. In
+Proceedings of the 2023 Conference on Empirical Methods
+in Natural Language Processing.
+Tamber, M. S.; Pradeep, R.; and Lin, J. 2023.
+Scaling
+Down, LiTting Up: Efficient Zero-Shot Listwise Rerank-
+ing with Seq2seq Encoder–Decoder Models. arXiv preprint
+arXiv:2312.16098.
+Thakur, N.; Reimers, N.; Rücklé, A.; Srivastava, A.; and
+Gurevych, I. 2021. BEIR: A Heterogeneous Benchmark for
+Zero-shot Evaluation of Information Retrieval Models. In
+NeurIPS Datasets and Benchmarks Track.
+Wang, X.; Li, C.; Golbandi, N.; Bendersky, M.; and Najork,
+M. 2018. The LambdaLoss Framework for Ranking Metric
+Optimization.
+In Proceedings of the 27th ACM Interna-
+tional Conference on Information and Knowledge Manage-
+ment, 1313–1322.
+
+
+Weller, O.; Ricci, K.; Yang, E.; Yates, A.; Lawrie, D.; and
+Van Durme, B. 2025. Rank1: Test-Time Compute for Rerank-
+ing in Information Retrieval. In Conference on Language
+Modeling.
+Xia, F.; Liu, T.-Y.; Wang, J.; Zhang, W.; and Li, H. 2008.
+Listwise Approach to Learning to Rank: Theory and Algo-
+rithm. In Proceedings of the 25th International Conference
+on Machine Learning, 1192–1199.
+Yoon, S.; Choi, E.; Kim, J.; Yun, H.; Kim, Y.; and Hwang, S.-
+w. 2024. ListT5: Listwise Reranking with Fusion-in-Decoder
+Improves Zero-shot Retrieval. In Proceedings of the 62nd
+Annual Meeting of the Association for Computational Lin-
+guistics (Volume 1: Long Papers), 2287–2308.
+Zhang, L.; Wang, B.; Qiu, X.; Reddy, S.; and Agrawal, A.
+2025a. REARANK: Reasoning Re-ranking Agent via Rein-
+forcement Learning. arXiv preprint arXiv:2505.20046.
+Zhang, Y.; Li, M.; Long, D.; Zhang, X.; Lin, H.; Yang, B.;
+Xie, P.; Yang, A.; Liu, D.; Lin, J.; Huang, F.; and Zhou,
+J. 2025b. Qwen3 Embedding: Advancing Text Embedding
+and Reranking Through Foundation Models. arXiv preprint
+arXiv:2506.05176.
+Zhuang, H.; Qin, Z.; Hui, K.; Wu, J.; Yan, L.; Wang, X.;
+and Bendersky, M. 2024.
+Beyond Yes and No: Improv-
+ing Zero-Shot LLM Rankers via Scoring Fine-Grained Rel-
+evance Labels. In Proceedings of the 2024 Conference of the
+North American Chapter of the Association for Computa-
+tional Linguistics: Human Language Technologies (Volume
+2: Short Papers), 358–370.
+Zhuang, H.; Qin, Z.; Jagerman, R.; Hui, K.; Ma, J.; Lu, J.; Ni,
+J.; Wang, X.; and Bendersky, M. 2023. RankT5: Fine-Tuning
+T5 for Text Ranking with Ranking Losses. In Proceedings of
+the 46th International ACM SIGIR Conference on Research
+and Development in Information Retrieval, 2308–2313.
+Zhuang, S.; Koopman, B.; and Zuccon, G. 2023. A Set-
+wise Approach for Effective and Highly Efficient Zero-
+Shot Ranking with Large Language Models. arXiv preprint
+arXiv:2310.09497.
+Zhuang, S.; Ma, X.; Koopman, B.; Lin, J.; and Zuccon, G.
+2025. Rank-R1: Enhancing Reasoning in LLM-based Docu-
+ment Rerankers via Reinforcement Learning. arXiv preprint
+arXiv:2503.06034.
